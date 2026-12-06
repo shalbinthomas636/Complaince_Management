@@ -1,27 +1,80 @@
-# CivicCare — User Management Starter
+# CivicCare – User Management and Complaint Submission
 
-A complete starter for **user registration, login, logout and profile management**.
-It uses Flask (Python) for the backend, MySQL for data storage, and HTML/CSS/JavaScript for the frontend. It is designed so a teammate can later connect a complaint-registration module.
+This project combines the existing registration, login and profile modules with a complaint submission page. It uses Flask, Flask-SQLAlchemy, MySQL (WampServer), HTML, CSS and JavaScript.
 
-## 1. Requirements
-- Python 3.10 or newer
-- WampServer with MySQL running
-- A browser and VS Code
+## 1. Project features
 
-## 2. Create the database using WampServer
-1. Start WampServer and wait for its tray icon to become green.
+- User registration and login
+- Password hashing
+- Session-based authentication
+- User profile viewing and editing
+- CSRF protection for JSON API requests and complaint/logout forms
+- Complaint submission linked to the signed-in user
+- Complaint category, priority and location fields
+- Optional supporting document upload (PDF, JPG, JPEG, PNG, DOC, DOCX; maximum 5 MB)
+- New complaints receive the `Pending` status
+- MySQL schema for the existing `users` table and new `complaints` table
+
+The existing `users` table field names are preserved: `id`, `full_name`, `email`, `phone`, `password_hash`, and `created_at`.
+
+## 2. Project structure
+
+```text
+user_management_complaint_portal/
+├── app.py
+├── requirements.txt
+├── .env.example
+├── .gitignore
+├── README.md
+├── database/
+│   └── schema.sql
+├── templates/
+│   ├── login.html
+│   ├── register.html
+│   ├── profile.html
+│   └── submit_complaint.html
+├── static/
+│   ├── css/
+│   │   ├── style.css
+│   │   └── complaint.css
+│   └── js/
+│       ├── app.js
+│       └── complaint.js
+└── uploads/
+    └── .gitkeep
+```
+
+## 3. Create or update the MySQL database
+
+1. Start WampServer and make sure its MySQL service is running.
 2. Open `http://localhost/phpmyadmin`.
-3. Sign in using your local MySQL credentials (commonly user `root`, blank password on a default local installation).
-4. Open the **Import** tab.
-5. Choose `database/schema.sql` and click **Import**.
-6. Confirm that database `user_management` and table `users` exist.
+3. Select the **Import** tab, choose `database/schema.sql`, and import it.
+4. The script creates/retains the `user_management` database and original `users` table, then creates the `complaints` table with a foreign key to `users.id`.
 
-If your MySQL root account has a password, update the password part of `DATABASE_URL` in `.env`.
+If the `user_management` database and `users` table already exist, the `CREATE TABLE IF NOT EXISTS users` statement leaves the existing table unchanged. The new `complaints` table will be added if it does not already exist.
 
-## 3. Set up and run the Python backend
-Open this project folder in VS Code. In the VS Code terminal, run:
+### Complaints table fields
 
-### Windows PowerShell
+| Field | Purpose |
+|---|---|
+| `complaint_id` | Unique complaint ID |
+| `user_id` | References `users.id` |
+| `complaint_title` | Complaint title |
+| `category` | Complaint category |
+| `priority` | Low, Medium or High |
+| `location` | Optional incident location |
+| `description` | Complaint details |
+| `attachment` | Saved attachment filename, if provided |
+| `status` | Pending, In Progress, Resolved or Rejected |
+| `created_at` | Submission timestamp |
+| `updated_at` | Last update timestamp |
+
+Do not run `db.create_all()` for this project. Create the tables through `database/schema.sql` so the schema is explicit and the original user table is preserved.
+
+## 4. Set up Python in Windows / VS Code
+
+Open the extracted `user_management_complaint_portal` folder in VS Code. Open its terminal and run:
+
 ```powershell
 py -m venv venv
 .\venv\Scripts\Activate.ps1
@@ -29,72 +82,84 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env`. Example for default local WampServer:
+If PowerShell blocks environment activation, run this in the same terminal and activate again:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\venv\Scripts\Activate.ps1
+```
+
+## 5. Configure `.env`
+
+Open the newly created `.env` file. Generate a private secret key:
+
+```powershell
+python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Paste the generated value into `SECRET_KEY`. For a default local WampServer MySQL setup with username `root`, blank password and port `3306`, use:
+
 ```env
-SECRET_KEY=put-a-long-random-secret-here
+SECRET_KEY=PASTE_YOUR_GENERATED_SECRET_HERE
 DATABASE_URL=mysql+pymysql://root:@127.0.0.1:3306/user_management
 COOKIE_SECURE=false
 ```
-If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` and activate again.
 
-Start the app:
+If your MySQL `root` account has a password or uses a different port, update `DATABASE_URL` accordingly. Do not commit `.env`; it is excluded by `.gitignore`.
+
+## 6. Run the application
+
+Make sure WampServer MySQL is running, then run:
+
 ```powershell
 python app.py
 ```
-Open **http://127.0.0.1:5000**. Do not open the HTML files directly from File Explorer; Flask serves them and the browser needs the same-origin backend.
 
-Check database connection at `http://127.0.0.1:5000/health`. It should show `{"database":"connected","status":"ok"}`.
+Open these pages in the browser:
 
-## 4. Test
-1. Open `/register` and create a test account.
-2. The app automatically signs the new user in and opens `/profile`.
-3. Log out and sign in at `/login`.
-4. Edit the name or phone number and save.
-5. Try a wrong password and a duplicate email to see validation messages.
+| Page | URL |
+|---|---|
+| Login | `http://127.0.0.1:5000/login` |
+| Registration | `http://127.0.0.1:5000/register` |
+| User profile | `http://127.0.0.1:5000/profile` |
+| Complaint submission | `http://127.0.0.1:5000/submit-complaint` |
+| Database health check | `http://127.0.0.1:5000/health` |
 
-Passwords are stored as salted password hashes, not plain text. Login state is held in a signed server-side session cookie. This starter is for local development; before production deployment, use HTTPS, a strong secret key, secure cookie settings, database least-privilege credentials, rate limiting, email verification and password reset.
+The complaint page requires a logged-in user. Register or log in first.
 
-## 5. How frontend connects to backend
-The browser JavaScript in `static/js/app.js` uses `fetch()` to call Flask endpoints:
-- `POST /api/register` — creates an account
-- `POST /api/login` — verifies credentials
-- `GET /api/profile` — returns the signed-in user's profile
-- `PUT /api/profile` — updates name and phone
-- `POST /api/logout` — clears the login session
-- `GET /api/csrf` — provides a CSRF token used by state-changing requests
+## 7. Complaint submission workflow
 
-Because Flask serves the frontend and API from `127.0.0.1:5000`, no separate CORS configuration is needed.
+1. A user registers or logs in.
+2. Flask stores the authenticated `users.id` in `session["user_id"]`.
+3. The user opens `/submit-complaint`.
+4. The form collects title, category, priority, optional location, description and optional attachment.
+5. Flask validates the form and saves the complaint using the ID from the authenticated session. It does not accept a `user_id` from the browser.
+6. The complaint is stored in `complaints` with the default status `Pending`.
+7. The user sees a success or error flash message.
 
-## 6. Integration with your teammate's complaint module
-Agree on the same database and authentication approach before merging. The signed-in user's identity is available on the backend through `session["user_id"]`. Your teammate should protect complaint endpoints with the same session-based login check and use the authenticated `user_id` on the server when saving a complaint. Do **not** trust a `user_id` sent by the browser.
+The profile page's “Register a complaint” link opens the complaint submission page. The “My Complaints” item is reserved for the next module and is not implemented in this package yet.
 
-Suggested complaint table:
+## 8. Verify complaint records
+
+In phpMyAdmin, select `user_management`, open the SQL tab and run:
+
 ```sql
-CREATE TABLE complaints (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  user_id INT NOT NULL,
-  subject VARCHAR(200) NOT NULL,
-  description TEXT NOT NULL,
-  status VARCHAR(30) NOT NULL DEFAULT 'Pending',
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_complaint_user FOREIGN KEY (user_id) REFERENCES users(id)
-);
+SELECT
+    c.complaint_id,
+    u.full_name,
+    u.email,
+    c.complaint_title,
+    c.category,
+    c.priority,
+    c.status,
+    c.created_at
+FROM complaints AS c
+INNER JOIN users AS u ON u.id = c.user_id
+ORDER BY c.complaint_id DESC;
 ```
 
-The profile page currently links to `/complaints`. Your teammate can add a Flask route such as `@app.get("/complaints")` and a complaint template, or provide an API and frontend route. If they build a separate Python app, agree on a shared authentication method first; do not simply share the MySQL password or accept a user ID as proof of login.
+## 9. Notes
 
-## Project structure
-```text
-user_management_complaint_portal/
-├── app.py
-├── requirements.txt
-├── .env.example
-├── database/schema.sql
-├── templates/
-│   ├── login.html
-│   ├── register.html
-│   └── profile.html
-└── static/
-    ├── css/style.css
-    └── js/app.js
-```
+- Uploaded documents are stored in the local `uploads/` folder and are not exposed as public static files.
+- The current upload validation checks the file extension and size. Before production deployment, add file-content/type verification, virus scanning as appropriate, and authenticated download handling.
+- This project is for local development. Before production, use HTTPS, a private secret key, secure cookies, restricted database credentials, rate limiting, and robust email/password recovery processes.

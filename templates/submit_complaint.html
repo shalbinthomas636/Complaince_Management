@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Submit Complaint | CivicCare</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/complaint.css') }}">
+    <script src="{{ url_for('static', filename='js/complaint.js') }}" defer></script>
+</head>
+<body>
+<div class="layout">
+    <aside class="sidebar">
+        <a class="brand" href="{{ url_for('profile_page') }}">
+            <span class="brand-logo">C</span>
+            <span class="brand-copy"><strong>CivicCare<span>.</span></strong><small>COMPLAINT PORTAL</small></span>
+        </a>
+
+        <p class="menu-heading">MAIN MENU</p>
+        <nav>
+            <a href="{{ url_for('profile_page') }}" class="nav-link"><span>⌂</span>My Profile</a>
+            <a href="{{ url_for('submit_complaint') }}" class="nav-link active"><span>＋</span>Submit Complaint</a>
+            <span class="nav-link disabled" aria-disabled="true" title="Available in the next module"><span>▤</span>My Complaints <small>Coming soon</small></span>
+        </nav>
+
+        <div class="sidebar-bottom">
+            <div class="support-card">
+                <div class="support-icon">?</div>
+                <h4>Need assistance?</h4>
+                <p>Our support team is here to help you with the submission process.</p>
+            </div>
+            <form action="{{ url_for('logout_page') }}" method="POST">
+                <input type="hidden" name="_csrf_token" value="{{ csrf }}">
+                <button type="submit" class="logout-link">↪ Logout</button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div>
+                <p class="breadcrumb"><a href="{{ url_for('profile_page') }}">Home</a> / Complaints / <b>Submit</b></p>
+                <h2>Complaint Submission</h2>
+            </div>
+            <div class="user-profile">
+                <div class="avatar">{{ user.full_name[:1]|upper }}</div>
+                <div><strong>{{ user.full_name }}</strong><small>Registered User</small></div>
+            </div>
+        </header>
+
+        <section class="hero">
+            <div>
+                <span class="hero-label">WE ARE HERE TO LISTEN</span>
+                <h1>Your Voice Matters.</h1>
+                <p>Share your concerns with us. We are committed to listening, understanding and resolving them.</p>
+            </div>
+            <div class="hero-decoration"><div class="hero-circle">✦</div></div>
+        </section>
+
+        <div class="page-grid">
+            <section class="form-card">
+                <div class="card-heading">
+                    <div>
+                        <h3>Submit Your Complaint</h3>
+                        <p>Fill in the information below to register your complaint.</p>
+                    </div>
+                    <span class="required-info">* Required</span>
+                </div>
+
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% for category, message in messages %}
+                        <div class="alert {{ category }}" role="status">{{ message }}</div>
+                    {% endfor %}
+                {% endwith %}
+
+                <form id="complaintForm" action="{{ url_for('submit_complaint') }}" method="POST" enctype="multipart/form-data">
+                    <input type="hidden" name="_csrf_token" value="{{ csrf }}">
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="title">Complaint Title <span>*</span></label>
+                            <input type="text" id="title" name="complaint_title" maxlength="200" placeholder="Enter complaint title" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="category">Complaint Category <span>*</span></label>
+                            <select id="category" name="category" required>
+                                <option value="">Choose a category</option>
+                                <option value="Service Issue">Service Issue</option>
+                                <option value="Technical Issue">Technical Issue</option>
+                                <option value="Billing Issue">Billing Issue</option>
+                                <option value="Product Issue">Product Issue</option>
+                                <option value="Staff Behaviour">Staff Behaviour</option>
+                                <option value="Infrastructure">Infrastructure</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="priority">Priority Level <span>*</span></label>
+                            <select id="priority" name="priority" required>
+                                <option value="">Choose priority</option>
+                                <option value="Low">Low</option>
+                                <option value="Medium">Medium</option>
+                                <option value="High">High</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="location">Location</label>
+                            <input type="text" id="location" name="location" maxlength="200" placeholder="Enter incident location">
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <div class="label-row">
+                            <label for="description">Complaint Description <span>*</span></label>
+                            <span id="characterCount">0 / 1000</span>
+                        </div>
+                        <textarea id="description" name="description" minlength="20" maxlength="1000" placeholder="Explain your complaint in detail. Mention what happened, when it happened and any important information..." required></textarea>
+                        <small class="field-hint">Minimum 20 characters and maximum 1000 characters.</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="attachment">Supporting Documents</label>
+                        <div class="upload-box" id="uploadBox">
+                            <input type="file" id="attachment" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+                            <div class="upload-icon">⇧</div>
+                            <h4>Upload Supporting Documents</h4>
+                            <p>Drag and drop your file or <span>browse files</span></p>
+                            <small>PDF, JPG, PNG, DOC, DOCX · Maximum 5 MB</small>
+                            <div id="fileName" aria-live="polite"></div>
+                        </div>
+                    </div>
+
+                    <div class="privacy-box">
+                        <span>🔒</span>
+                        <p>Your complaint will be associated with your registered account. Please do not upload passwords or unnecessary personal information.</p>
+                    </div>
+
+                    <div class="button-group">
+                        <button type="reset" class="reset-btn">Reset Form</button>
+                        <button type="submit" class="submit-btn">Submit Complaint <span>→</span></button>
+                    </div>
+                </form>
+            </section>
+
+            <aside class="right-panel">
+                <div class="info-card">
+                    <div class="info-icon">✦</div>
+                    <h3>How it works</h3>
+                    <div class="step"><span>01</span><div><h4>Submit Complaint</h4><p>Provide the necessary complaint details.</p></div></div>
+                    <div class="step"><span>02</span><div><h4>Review Process</h4><p>Your complaint is received for review.</p></div></div>
+                    <div class="step"><span>03</span><div><h4>Resolution</h4><p>Track the progress towards resolution.</p></div></div>
+                </div>
+                <div class="info-card tips-card">
+                    <div class="info-icon orange">!</div>
+                    <h3>Helpful Tips</h3>
+                    <ul>
+                        <li>Choose the correct category.</li>
+                        <li>Write a clear description.</li>
+                        <li>Include supporting documents where useful.</li>
+                        <li>Provide accurate information.</li>
+                    </ul>
+                </div>
+            </aside>
+        </div>
+
+        <footer>
+            <p>© 2026 CivicCare. All rights reserved.</p>
+            <span>Making every concern count.</span>
+        </footer>
+    </main>
+</div>
+</body>
+</html>
